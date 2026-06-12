@@ -28,4 +28,132 @@ export const metadata: Metadata = {
 به `components.md` رجوع کن — `next: { revalidate, tags }` کش لبه/ISR می‌دهد و `cache()` درخواست تکراری بین `generateMetadata` و بدنه‌ی صفحه را حذف می‌کند (یعنی متادیتای محصول و خود صفحه فقط یک fetch می‌خورند).
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app`. الگوهای کلیدی SEO (generateMetadata پویا، JSON-LD، sitemap.ts، robots.ts، opengraph-image، RSS) از `leerob.io` و `vercel/commerce` و `tailwindcss.com` در ادامه تکمیل می‌شوند.
+
+## از leerob.io (Lee Robinson)
+
+### الگو: متادیتای پایه‌ی ریشه با metadataBase + title.template + canonical
+**کد نمونه:**
+```tsx
+// app/layout.tsx
+export const metadata: Metadata = {
+  metadataBase: new URL('https://dashtzad.com'),
+  alternates: { canonical: '/' },     // پیش‌گیری از محتوای تکراری
+  title: {
+    default: 'دشت‌زاد',
+    template: '%s | دشت‌زاد',          // عنوان هر صفحه خودکار برند می‌خورد
+  },
+  description: 'فروشگاه آنلاین دشت‌زاد',
+};
+```
+**چرا تمیز است:** `metadataBase` همه‌ی URLهای نسبی (canonical/OG) را مطلق می‌کند؛ `title.template` تکرار «| دشت‌زاد» را در هر صفحه حذف می‌کند؛ `canonical` جریمه‌ی محتوای تکراری را می‌بندد.
+**در دشت‌زاد:** `metadataBase` را از `env.NEXT_PUBLIC_SITE_URL` بساز. در صفحات فیلتر/صفحه‌بندی‌شده‌ی محصولات حتماً `canonical` به نسخه‌ی اصلی بده تا گوگل صفحات تکراری را جریمه نکند.
+
+### الگو: تولید sitemap از فایل‌سیستم (sitemap.ts)
+**کد نمونه:**
+```ts
+// app/sitemap.ts — Next این را به /sitemap.xml تبدیل می‌کند
+export default async function sitemap() {
+  const slugs = await getNoteSlugs(/* اسکن recursive پوشه‌ها */);
+  const notes = slugs.map((slug) => ({
+    url: `${SITE_URL}/n/${slug}`,
+    lastModified: new Date().toISOString(),
+  }));
+  const routes = [''].map((r) => ({ url: `${SITE_URL}${r}`, lastModified: ... }));
+  return [...routes, ...notes];
+}
+```
+**چرا تمیز است:** sitemap داده‌محور و خودکار است؛ صفحه‌ی جدید = ورودی جدید sitemap بدون کار دستی.
+**در دشت‌زاد — تطبیق:** منبع ما فایل‌سیستم نیست بلکه WooCommerce است. به‌جای اسکن پوشه، لیست محصولات/دسته‌ها را از API بگیر و map کن:
+```ts
+const products = await getAllProductSlugs(); // fetch به WooCommerce
+return products.map((p) => ({
+  url: `${SITE_URL}/product/${p.slug}`,
+  lastModified: p.date_modified,
+  changeFrequency: 'daily',
+}));
+```
+اگر تعداد محصولات زیاد است از sitemap ایندکس‌دار (تابع `generateSitemaps`) استفاده کن.
+
+### الگو: متادیتای پویا برای روت دینامیک (generateMetadata)
+**کد نمونه:**
+```tsx
+// app/product/[slug]/page.tsx
+export async function generateMetadata(
+  { params }: { params: Promise<{ slug: string }> }
+): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getProduct(slug);     // همان cache()‌شده در page
+  return {
+    title: product.name,
+    description: product.short_description,
+    alternates: { canonical: `/product/${slug}` },
+    openGraph: {
+      title: product.name,
+      images: [{ url: product.images[0].src }],
+    },
+  };
+}
+```
+**چرا تمیز است:** متادیتا روی سرور و از داده‌ی واقعی محصول ساخته می‌شود؛ چون `getProduct` با `cache()` پوشانده شده، صفحه و متادیتا یک fetch مشترک دارند.
+**در دشت‌زاد:** الگوی استاندارد هر صفحه‌ی محصول/دسته. عنوان و توضیحات و canonical و OG را از داده‌ی WooCommerce بساز.
+> منبع: https://nextjs.org/docs/app/api-reference/functions/generate-metadata
+
+### الگو: تصویر OG پویا با opengraph-image.tsx (بدون سرویس خارجی)
+**کد نمونه:**
+```tsx
+// app/product/[slug]/opengraph-image.tsx
+import { ImageResponse } from 'next/og';
+export const size = { width: 1200, height: 630 };
+export const contentType = 'image/png';
+
+export default async function Image({ params }: { params: { slug: string } }) {
+  const product = await getProduct(params.slug);
+  return new ImageResponse(
+    <div style={{ display: 'flex', fontSize: 64, background: '#fff' }}>
+      {product.name}
+    </div>,
+    { ...size }
+  );
+}
+```
+**چرا تمیز است:** تصویر OG با JSX/CSS ساخته می‌شود، در version control است، نیاز به API key یا سرویس خارجی ندارد، و برای صفحات استاتیک در زمان بیلد تولید می‌شود.
+**در دشت‌زاد — تطبیق:** عالی برای اشتراک محصول در شبکه‌های اجتماعی. **توجه RTL/فونت:** فونت IRANYekanX را با `fetch` به‌صورت ArrayBuffer لود کن و در `fonts` گزینه‌ی `ImageResponse` بده؛ متن فارسی را با `direction: 'rtl'` و `fontFamily` درست رندر کن (satori به فونت صریح نیاز دارد).
+> منبع: https://nextjs.org/docs/app/getting-started/metadata-and-og-images
+
+### الگو: لینک‌دهی هوشمند (داخلی next/Link، لنگر، خارجی با rel امن)
+**کد نمونه:**
+```tsx
+a: ({ href, children, ...props }) => {
+  if (href?.startsWith('/'))  return <Link href={href} {...props}>{children}</Link>;
+  if (href?.startsWith('#'))  return <a href={href} {...props}>{children}</a>;
+  return <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>;
+}
+```
+**چرا تمیز است:** لینک داخلی از `next/Link` (پیش‌واکشی + ناوبری کلاینت) استفاده می‌کند؛ لینک خارجی همیشه `rel="noopener noreferrer"` می‌گیرد (امنیت + جلوگیری از نشت referrer).
+**در دشت‌زاد:** در محتوای بلاگ/توضیحات محصول (که از WooCommerce می‌آید و ممکن است HTML/MDX باشد) این منطق لینک را اعمال کن.
+
+### الگو: جزئیات CSS با اثر مستقیم بر CWV
+**کد نمونه:**
+```css
+html { scrollbar-gutter: stable; }   /* جای اسکرول‌بار رزرو می‌شود → بدون layout shift (CLS) */
+h1,h2,h3,h4 { text-wrap: balance; }  /* تیترها متوازن، بدون یتیم شدن کلمه */
+body { text-rendering: optimizeLegibility; }
+```
+**چرا تمیز است:** `scrollbar-gutter: stable` یکی از علل پنهان CLS (پرش هنگام ظاهر شدن اسکرول‌بار) را حذف می‌کند — مستقیماً به نمره‌ی CWV کمک می‌کند.
+**در دشت‌زاد:** هر سه را در `globals.css` بگذار؛ CLS یکی از سه رکن CWV و مهم برای رتبه‌ی SEO ماست.
+
+### الگو: ریدایرکت‌های داده‌محور در next.config
+**کد نمونه:**
+```ts
+async redirects() {
+  const rows = await sql`SELECT source, destination, permanent FROM redirects;`;
+  return rows.map(({ source, destination, permanent }) => ({
+    source, destination, permanent: !!permanent,
+  }));
+}
+```
+**چرا تمیز است:** ریدایرکت‌ها از یک منبع داده مدیریت می‌شوند نه هاردکد — برای مهاجرت URL محصولات حذف‌شده عالی.
+**در دشت‌زاد — تطبیق:** منبع ما می‌تواند یک فایل JSON یا جدول باشد؛ `permanent: true` (301) برای محصولات حذف‌شده تا اعتبار SEO منتقل شود و 404 نخوریم.
+
+---
+> منبع: تحلیل `leerob.io` + مستندات Next.js. JSON-LD، robots.ts و الگوهای عمیق صفحه‌ی محصول از `vercel/commerce` در ادامه.

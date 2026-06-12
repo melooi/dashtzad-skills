@@ -36,4 +36,41 @@ a { color: inherit; text-decoration: none; }
 **در دشت‌زاد:** در RTL همین کلاس‌ها کار می‌کنند؛ برای فاصله‌گذاری جهت‌دار از `ms-*`/`me-*` (logical) به‌جای `ml-*`/`mr-*` استفاده کن تا با راست‌به‌چپ سازگار بماند.
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app`. الگوهای CVA، variantها، @layer components و سازماندهی توکن از `shadcn-ui/ui` و `tailwindlabs/tailwindcss.com` در ادامه تکمیل می‌شوند.
+
+## از leerob.io (Lee Robinson)
+
+### الگو: پیکربندی CSS-first تیلویند v4 با `@theme` (بدون tailwind.config.js)
+**کد نمونه:**
+```css
+/* app/globals.css */
+@import 'tailwindcss';
+
+@theme {
+  --font-family-sans: 'Inter', sans-serif;
+  /* هر توکن اینجا خودکار به یک utility و یک CSS variable تبدیل می‌شود */
+}
+```
+**چرا تمیز است:** در تیلویند v4 دیگر فایل JS کانفیگ لازم نیست؛ توکن‌ها مستقیم در CSS تعریف می‌شوند و هم به‌صورت utility و هم `var(--...)` در دسترس‌اند → یک منبع، صفر هماهنگی JS↔CSS.
+**در دشت‌زاد:** توکن‌های `dz-*` را در `@theme` تعریف کن:
+```css
+@theme {
+  --font-family-sans: 'IRANYekanX', sans-serif;
+  --color-dz-primary: #...;        /* → کلاس bg-dz-primary, text-dz-primary */
+  --color-dz-accent: #...;
+  --radius-dz: 1.2rem;
+}
+```
+این جایگزین تمیزِ `theme.extend` قدیمی است و با پایه‌ی rem ۱۰px ما سازگار است.
+
+### الگو: ریست appearance روی input موبایل
+**کد نمونه:**
+```css
+input[type='text'], input[type='email'] {
+  -webkit-appearance: none; appearance: none;   /* حذف سایه/استایل پیش‌فرض سافاری iOS */
+}
+```
+**چرا تمیز است:** فرم‌ها در iOS ظاهر یکدست پیدا می‌کنند بدون سایه‌ی ناخواسته.
+**در دشت‌زاد:** برای فیلدهای جستجو، فرم سبد و چک‌اوت اعمال کن (کاربران ایرانی زیاد موبایل/iOS).
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app` و `leerob.io`. الگوهای CVA، variantها، @layer components و سازماندهی توکن از `shadcn-ui/ui` و `tailwindlabs/tailwindcss.com` در ادامه تکمیل می‌شوند.

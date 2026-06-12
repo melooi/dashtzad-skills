@@ -67,4 +67,28 @@ const createPost = api.post.create.useMutation({
 **در دشت‌زاد:** برای عملیات سبد خرید (افزودن/حذف آیتم) همین الگو: بعد از موفقیت، کش سبد را invalidate کن.
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app`. الگوهای CVA/variant در `styling.md`؛ هوک‌های عمومی (Josh Comeau) و الگوهای عمیق سبد/محصول (vercel/commerce) در ادامه تکمیل می‌شوند.
+
+## از leerob.io (Lee Robinson)
+
+### الگو: نگاشت کامپوننت MDX با تایپ سراسری و props به‌ارث‌رسیده
+**کد نمونه:**
+```tsx
+import { ComponentPropsWithoutRef } from 'react';
+type HeadingProps = ComponentPropsWithoutRef<'h1'>;   // همه‌ی propهای <h1> + تایپ‌شده
+
+const components = {
+  h1: (props: HeadingProps) => <h1 className="font-medium pt-12" {...props} />,
+  p:  (props: ComponentPropsWithoutRef<'p'>) => <p className="leading-snug" {...props} />,
+  // ...
+};
+
+declare global {
+  type MDXProvidedComponents = typeof components;   // تایپ از خودِ آبجکت مشتق می‌شود
+}
+export function useMDXComponents(): MDXProvidedComponents { return components; }
+```
+**چرا تمیز است:** `ComponentPropsWithoutRef<'h1'>` تایپ کامل تگ بومی را می‌دهد (بدون تعریف دستی)؛ `typeof components` تایپ را از مقدار مشتق می‌کند → صفر تکرار. استایل‌دهی یک‌جا و متمرکز برای کل محتوای MDX.
+**در دشت‌زاد:** برای رندر توضیحات محصول/مقالات بلاگ که از WooCommerce به‌صورت محتوای غنی می‌آیند، یک نگاشت `components` مرکزی با کلاس‌های `dz-*` بساز تا تایپوگرافی کل سایت یکدست بماند.
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app` و `leerob.io`. الگوهای CVA/variant در `styling.md`؛ هوک‌های عمومی (Josh Comeau) و الگوهای عمیق سبد/محصول (vercel/commerce) در ادامه تکمیل می‌شوند.

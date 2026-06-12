@@ -41,7 +41,7 @@ description: >-
 
 ## وضعیت پیشرفت تحلیل
 - [x] ۱. t3-oss/create-t3-app — اسکلت پروژه، env، TS strictness
-- [ ] ۲. leerob.io — SEO، metadata، sitemap، OG، RSS
+- [x] ۲. leerob.io — SEO، metadata، sitemap، OG، Tailwind v4 @theme
 - [ ] ۳. shadcn-ui/ui — CVA، composition، Tailwind
 - [ ] ۴. Josh Comeau — هوک‌ها، معماری CSS
 - [ ] ۵. Matt Pocock / ts-reset — الگوهای TS
