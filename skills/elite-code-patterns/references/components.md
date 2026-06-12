@@ -201,4 +201,70 @@ function useStickyState<T>(defaultValue: T, key: string) {
 > منبع: https://www.joshwcomeau.com/snippets/react-hooks/use-sticky-state/
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app`، `leerob.io`، `shadcn-ui/ui`، `joshwcomeau/use-sound` + مقالات. الگوهای عمیق سبد/محصول (vercel/commerce) در ادامه.
+
+## از vercel/commerce (الگوهای سبد و داده — عمیق)
+
+### الگو: Server Action برای موتیشن سبد + `revalidateTag` ⭐
+**کد نمونه:**
+```ts
+"use server";
+export async function addItem(prevState: any, selectedVariantId: string | undefined) {
+  if (!selectedVariantId) return "خطا در افزودن به سبد";
+  try {
+    await addToCart([{ merchandiseId: selectedVariantId, quantity: 1 }]);
+    revalidateTag(TAGS.cart);          // فقط کش سبد باطل می‌شود
+  } catch (e) {
+    return "خطا در افزودن به سبد";       // پیام خطا برمی‌گردد نه throw
+  }
+}
+```
+**چرا تمیز است:** موتیشن روی سرور اجرا می‌شود (بدون API route دستی، بدون کلید لو رفته)؛ خطا به‌صورت مقدار بازگشتی مدیریت می‌شود نه استثنا؛ `revalidateTag` فقط کش مرتبط را تازه می‌کند.
+**در دشت‌زاد:** عملیات سبد (افزودن/حذف/تغییر تعداد) را Server Action کن که WooCommerce Store API را صدا می‌زند؛ بعد `revalidateTag('cart')`. کلید مصرف‌کننده هرگز به کلاینت نمی‌رود.
+
+### الگو: `useActionState` برای اتصال فرم به Server Action
+**کد نمونه:**
+```tsx
+"use client";
+import { useActionState } from "react";
+export function AddToCart({ product }) {
+  const [message, formAction] = useActionState(addItem, null);
+  return (
+    <form action={formAction}>
+      <input type="hidden" name="variantId" value={selectedVariantId} />
+      <SubmitButton availableForSale={product.availableForSale} />
+      <p aria-live="polite" className="sr-only">{message}</p>
+    </form>
+  );
+}
+```
+**چرا تمیز است:** فرم بدون `onSubmit` دستی و بدون مدیریت state بارگذاری به action وصل می‌شود؛ `message` خطای برگشتی را نشان می‌دهد؛ `aria-live` برای دسترسی‌پذیری.
+**در دشت‌زاد:** فرم‌های افزودن به سبد، اعمال کد تخفیف، و خبرنامه را با `useActionState` بساز؛ `aria-live` فارسی برای screen readerها.
+
+### الگو: به‌روزرسانی خوش‌بینانه‌ی سبد با `useOptimistic` ⭐
+**کد نمونه:**
+```tsx
+const [optimisticCart, updateOptimisticCart] = useOptimistic(cart, cartReducer);
+const updateCartItem = (merchandiseId, updateType) =>
+  updateOptimisticCart({ merchandiseId, updateType });   // UI فوراً عوض می‌شود
+// cartReducer حالت جدید سبد را قبل از پاسخ سرور محاسبه می‌کند
+```
+**چرا تمیز است:** کاربر بلافاصله تغییر تعداد/حذف را می‌بیند (بدون انتظار شبکه)؛ اگر سرور خطا دهد، React خودکار به حالت قبل برمی‌گردد.
+**در دشت‌زاد:** برای تجربه‌ی سریع سبد روی اتصال‌های کند ایران بسیار ارزشمند است — تغییر تعداد و حذف آیتم را خوش‌بینانه کن.
+
+### الگو: webhook → revalidateTag برای تازه‌سازی کش (جایگزین ISR وندور-لاک)
+**کد نمونه:**
+```ts
+export async function revalidate(req: NextRequest): Promise<NextResponse> {
+  const topic = (await headers()).get("x-shopify-topic") || "unknown";
+  const secret = req.nextUrl.searchParams.get("secret");
+  if (secret !== process.env.REVALIDATION_SECRET)            // اعتبارسنجی امنیتی
+    return NextResponse.json({ status: 401 });
+  if (productWebhooks.includes(topic)) revalidateTag(TAGS.products);
+  return NextResponse.json({ status: 200, revalidated: true, now: Date.now() });
+}
+```
+**چرا تمیز است:** به‌جای revalidate زمان‌بندی‌شده‌ی کور، فقط وقتی محصول واقعاً تغییر کند کش باطل می‌شود؛ secret از revalidate غیرمجاز جلوگیری می‌کند؛ همیشه ۲۰۰ برمی‌گرداند تا وندور retry نکند.
+**در دشت‌زاد — کلیدی برای VPS:** چون روی Vercel نیستیم، این الگو ستون فقرات تازه‌سازی ماست. یک route در `app/api/revalidate/route.ts` بساز و وبهوک‌های WooCommerce (`product.updated`, `product.deleted`) را به آن وصل کن تا کش محصول پس از تغییر قیمت/موجودی فوراً تازه شود.
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app`، `leerob.io`، `shadcn-ui/ui`، `joshwcomeau/use-sound`، `vercel/commerce`.

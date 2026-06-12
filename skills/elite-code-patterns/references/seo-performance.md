@@ -156,4 +156,90 @@ async redirects() {
 **در دشت‌زاد — تطبیق:** منبع ما می‌تواند یک فایل JSON یا جدول باشد؛ `permanent: true` (301) برای محصولات حذف‌شده تا اعتبار SEO منتقل شود و 404 نخوریم.
 
 ---
-> منبع: تحلیل `leerob.io` + مستندات Next.js. JSON-LD، robots.ts و الگوهای عمیق صفحه‌ی محصول از `vercel/commerce` در ادامه.
+
+## از vercel/commerce (مرجع اصلی e-commerce ما)
+
+### الگو: JSON-LD ساختاریافته‌ی Product برای نتایج غنی گوگل ⭐
+**کد نمونه:**
+```tsx
+const productJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Product",
+  name: product.title,
+  description: product.description,
+  image: product.featuredImage.url,
+  offers: {
+    "@type": "AggregateOffer",
+    availability: product.availableForSale
+      ? "https://schema.org/InStock"
+      : "https://schema.org/OutOfStock",
+    priceCurrency: product.priceRange.minVariantPrice.currencyCode,
+    highPrice: product.priceRange.maxVariantPrice.amount,
+    lowPrice:  product.priceRange.minVariantPrice.amount,
+  },
+};
+return (
+  <>
+    <script type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }} />
+    {/* بقیه‌ی صفحه */}
+  </>
+);
+```
+**چرا تمیز است:** داده‌ی ساختاریافته به گوگل اجازه می‌دهد قیمت، موجودی و امتیاز را مستقیم در نتایج جستجو نشان دهد (rich snippet) → نرخ کلیک بالاتر. در خودِ Server Component تزریق می‌شود، بدون JS کلاینت.
+**در دشت‌زاد — حیاتی:** این بزرگ‌ترین برد SEO ماست. JSON-LD محصول را با داده‌ی WooCommerce بساز و حتماً `priceCurrency: "IRR"` (یا "تومان" → از IRR استفاده کن) و `availability` را از `stock_status` نگاشت کن. برای دسته‌ها `ItemList` و برای breadcrumb `BreadcrumbList` اضافه کن.
+
+### الگو: کنترل ایندکس‌پذیری با `robots` در generateMetadata
+**کد نمونه:**
+```tsx
+const indexable = !product.tags.includes(HIDDEN_PRODUCT_TAG);
+return {
+  title: product.seo.title || product.title,            // fallback عنوان
+  description: product.seo.description || product.description,
+  robots: { index: indexable, follow: indexable,
+            googleBot: { index: indexable, follow: indexable } },
+  openGraph: url ? { images: [{ url, width, height, alt }] } : null,
+};
+```
+**چرا تمیز است:** محصولات مخفی/پیش‌نویس از ایندکس گوگل خارج می‌شوند؛ الگوی fallback (`seo.title || title`) همیشه عنوان معتبر می‌دهد.
+**در دشت‌زاد:** محصولات `draft`/ناموجودِ دائمی یا صفحات سبد/حساب کاربری را `index: false` کن؛ از فیلد سفارشی SEO ووکامرس (مثلاً Yoast/RankMath meta) برای `title`/`description` با fallback به نام محصول استفاده کن.
+
+### الگو: sitemap داینامیک از API با Promise.all موازی
+**کد نمونه:**
+```ts
+export const dynamic = "force-dynamic";
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const collectionsP = getCollections().then((c) => c.map((x) => ({ url: `${baseUrl}${x.path}`, lastModified: x.updatedAt })));
+  const productsP    = getProducts({}).then((p) => p.map((x) => ({ url: `${baseUrl}/product/${x.handle}`, lastModified: x.updatedAt })));
+  const fetched = (await Promise.all([collectionsP, productsP])).flat();
+  return [{ url: baseUrl, lastModified: new Date().toISOString() }, ...fetched];
+}
+```
+**چرا تمیز است:** همه‌ی منابع به‌موازات fetch می‌شوند (`Promise.all`) نه پشت‌سرهم؛ `lastModified` از تاریخ واقعی تغییر هر آیتم می‌آید → سیگنال تازگی درست به گوگل.
+**در دشت‌زاد:** محصولات و دسته‌های WooCommerce را موازی fetch کن و `lastModified` را از `date_modified` بگیر. اگر تعداد بالاست، `generateSitemaps` برای تکه‌کردن.
+
+### الگو: robots.ts با ارجاع به sitemap
+**کد نمونه:**
+```ts
+export default function robots() {
+  return { rules: [{ userAgent: "*" }], sitemap: `${baseUrl}/sitemap.xml`, host: baseUrl };
+}
+```
+**چرا تمیز است:** robots و آدرس sitemap کد-محور و تایپ‌شده‌اند؛ گوگل مسیر sitemap را مستقیم پیدا می‌کند.
+**در دشت‌زاد:** مسیرهای `/cart`، `/checkout`، `/account` و پارامترهای فیلتر را با `disallow` ببند تا بودجه‌ی خزش هدر نرود.
+
+### الگو: streaming با Suspense + تصویر ریسپانسیو با `sizes`
+**کد نمونه:**
+```tsx
+<Suspense fallback={<div className="aspect-square ..." />}>
+  <Gallery images={...} />
+</Suspense>
+// ...
+<GridTileImage fill sizes="(min-width:1024px) 20vw, (min-width:768px) 25vw, 50vw" />
+<Link href={`/product/${handle}`} prefetch={true}>
+```
+**چرا تمیز است:** `Suspense` بخش کند (گالری) را بدون بلاک کردن کل صفحه استریم می‌کند (TTFB/LCP بهتر)؛ `sizes` به مرورگر می‌گوید دقیقاً چه رزولوشنی دانلود کند (پهنای‌باند کمتر، LCP بهتر)؛ `prefetch` ناوبری فوری می‌دهد.
+**در دشت‌زاد:** گالری محصول و «محصولات مرتبط» را در `Suspense` بپیچ؛ `sizes` را برای هر `next/image` دقیق بنویس (یکی از رایج‌ترین خطاهای LCP، نبود `sizes` درست است).
+
+---
+> منبع: تحلیل عمیق `vercel/commerce` (صفحه‌ی محصول، sitemap، robots) + مستندات Next.js.

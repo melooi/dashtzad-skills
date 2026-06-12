@@ -45,7 +45,7 @@ description: >-
 - [x] ۳. shadcn-ui/ui — CVA، composition، cn()، توکن معنایی
 - [x] ۴. Josh Comeau — طراحی هوک، lazy-load، useStickyState، CSS vars
 - [x] ۵. Matt Pocock / ts-reset — unknown boundaries، satisfies، discriminated unions
-- [ ] ۶. vercel/commerce — مرجع e-commerce (عمیق)
+- [x] ۶. vercel/commerce — JSON-LD، Server Actions سبد، useOptimistic، کلاینت ژنریک، webhook revalidate
 - [ ] ۷. tailwindlabs/tailwindcss.com — سایت محتوامحور SEO
 
 ---

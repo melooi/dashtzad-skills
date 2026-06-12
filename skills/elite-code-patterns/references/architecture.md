@@ -141,4 +141,62 @@ export default { plugins: ["prettier-plugin-tailwindcss"] };
 **در دشت‌زاد:** نصب کن؛ با کلاس‌های `dz-*` و RTL هم کار می‌کند چون فقط ترتیب را تغییر می‌دهد.
 
 ---
-> منبع: تحلیل خط‌به‌خط مخزن `t3-oss/create-t3-app` (پوشه‌ی `cli/template`).
+
+## از vercel/commerce
+
+### الگو: کلاینت API ژنریک و تایپ‌شده (یک fetch مرکزی) ⭐
+**کد نمونه:**
+```ts
+type ExtractVariables<T> = T extends { variables: object } ? T["variables"] : never;
+
+export async function shopifyFetch<T>({ query, variables, headers }: {
+  query: string; variables?: ExtractVariables<T>; headers?: HeadersInit;
+}): Promise<{ status: number; body: T } | never> {
+  try {
+    const result = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Access-Token": key, ...headers },
+      body: JSON.stringify({ ...(query && { query }), ...(variables && { variables }) }),
+    });
+    const body = await result.json();
+    if (body.errors) throw body.errors[0];
+    return { status: result.status, body };
+  } catch (e) {
+    if (isShopifyError(e)) throw { cause: e.cause, status: e.status, message: e.message, query };
+    throw { error: e, query };
+  }
+}
+```
+**چرا تمیز است:** یک تابع، همه‌ی fetchها؛ تایپ ژنریک `<T>` ورودی و خروجی هر عملیات را به هم گره می‌زند (`ExtractVariables` متغیرها را از تایپ عملیات استخراج می‌کند)؛ هندل خطای متمرکز.
+**در دشت‌زاد:** یک `wooFetch<T>()` مرکزی در `lib/woo/index.ts` بساز که auth و base URL و هندل خطا را یک‌جا دارد؛ هر تابع (`getProduct`, `getCategory`) فقط مسیر و تایپ خروجی می‌دهد. این «کاهش کد» بزرگ برای تک‌توسعه‌دهنده است.
+
+### الگو: لایه‌ی reshape — جداسازی شکل API از مدل داخلی
+**کد نمونه:**
+```ts
+const reshapeProduct = (product: ShopifyProduct, filterHidden = true) => { /* به Product داخلی */ };
+const reshapeProducts = (products: ShopifyProduct[]) =>
+  products.map(reshapeProduct).filter(Boolean);
+
+export async function getProduct(handle: string): Promise<Product | undefined> {
+  const res = await shopifyFetch<ShopifyProductOperation>({ query: getProductQuery, variables: { handle } });
+  return reshapeProduct(res.body.data.product, false);   // شکل خام → مدل تمیز داخلی
+}
+```
+**چرا تمیز است:** UI هرگز به شکل خام و عجیب API وابسته نیست؛ یک لایه‌ی reshape داده را به مدل تمیز داخلی تبدیل می‌کند → اگر API عوض شد فقط reshape را عوض می‌کنی.
+**در دشت‌زاد:** پاسخ ووکامرس فیلدهای زیاد و تو‌در‌تو دارد. در reshape فقط فیلدهای لازم را به یک `Product` تخت و تمیز نگاشت کن (و همان‌جا با zod parse کن). UI با مدل تمیز کار می‌کند.
+
+### الگو: caching اعلانی با `"use cache"` + cacheTag + cacheLife
+**کد نمونه:**
+```ts
+export async function getProduct(handle: string): Promise<Product | undefined> {
+  "use cache";
+  cacheTag(TAGS.products);    // برچسب برای revalidate هدفمند
+  cacheLife("days");          // طول عمر کش
+  // ... fetch
+}
+```
+**چرا تمیز است:** کش در سطح تابع و اعلانی است؛ `cacheTag` اجازه‌ی باطل‌سازی گروهی (با وبهوک) و `cacheLife` کنترل طول عمر را می‌دهد.
+**در دشت‌زاد — تطبیق:** `"use cache"` تجربی است؛ معادل پایدار ما `fetch(url, { next: { revalidate, tags: [...] } })` است (به `components.md`). اصل مهم: هر داده را با یک **tag** کش کن تا وبهوک WooCommerce بتواند دقیقاً همان را باطل کند.
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app` (پوشه‌ی `cli/template`) و تحلیل عمیق `vercel/commerce` (`lib/shopify`).
