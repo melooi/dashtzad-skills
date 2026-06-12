@@ -44,7 +44,7 @@ description: >-
 - [x] ۲. leerob.io — SEO، metadata، sitemap، OG، Tailwind v4 @theme
 - [x] ۳. shadcn-ui/ui — CVA، composition، cn()، توکن معنایی
 - [x] ۴. Josh Comeau — طراحی هوک، lazy-load، useStickyState، CSS vars
-- [ ] ۵. Matt Pocock / ts-reset — الگوهای TS
+- [x] ۵. Matt Pocock / ts-reset — unknown boundaries، satisfies، discriminated unions
 - [ ] ۶. vercel/commerce — مرجع e-commerce (عمیق)
 - [ ] ۷. tailwindlabs/tailwindcss.com — سایت محتوامحور SEO
 
