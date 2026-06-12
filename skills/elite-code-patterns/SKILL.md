@@ -24,6 +24,18 @@ description: >-
 - **اولویت #۱:** SEO و Core Web Vitals
 - **تیم:** تک‌توسعه‌دهنده — پس کاهش کد و الگوهای کم‌نگه‌داری حیاتی است
 
+## اصل معماری (قانون پایه — همیشه رعایت شود)
+**وردپرس/ووکامرس = بک‌اند اصلی. Next.js = فرانت‌اند + لایه‌ی یکپارچه‌سازی سبک (BFF).**
+- **منبع حقیقت داده، WooCommerce است:** products, categories, prices, inventory, orders, payments, coupons, customers. Next.js داده‌ی فروشگاه را *مالک* نیست.
+- **در Next.js بک‌اند سنگین نساز:** نه دیتابیس جدا، نه Prisma، نه tRPC برای فروشگاه — مگر کاربر صریحاً بخواهد.
+- **نقش Next.js فقط:** fetch امن از WooCommerce، reshape داده، cache/revalidate، metadata، sitemap، JSON-LD، UI.
+- **کلیدهای WooCommerce فقط سمت سرور:** با `import "server-only"`؛ هرگز در Client Component یا `NEXT_PUBLIC_*`.
+- **Route Handlerها فقط برای کار سبک:** webhook revalidation، proxy امن، validation، integration — نه منطق سنگین.
+- **برای HMAC/crypto وبهوک، runtime باید Node باشد، نه Edge** (`export const runtime = "nodejs"`).
+- **checkout/payment/order تا حد امکان با WooCommerce بماند**، نه بازسازی در Next.js.
+- **cart/headless checkout:** اول روش اتصال به WooCommerce (Store API) مشخص شود، بعد پیاده‌سازی.
+- **هدف:** وردپرس برای مدیریت فروشگاه، Next.js برای سرعت، SEO، UI و تجربه‌ی کاربری.
+
 ## نقشه‌ی مرجع‌ها
 | فایل | محتوا |
 |------|-------|

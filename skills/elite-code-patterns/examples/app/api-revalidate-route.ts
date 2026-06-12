@@ -10,6 +10,9 @@ import { revalidateTag } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
 import { WOO_TAGS } from "../../lib/woo/client";
 
+// node:crypto روی Edge کار نمی‌کند → اجبار به Node runtime
+export const runtime = "nodejs";
+
 // در .env: WOO_WEBHOOK_SECRET = همان secret تنظیم‌شده در وبهوک ووکامرس
 function isValidSignature(rawBody: string, signature: string | null, secret: string): boolean {
   if (!signature) return false;
