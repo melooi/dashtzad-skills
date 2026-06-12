@@ -73,4 +73,72 @@ input[type='text'], input[type='email'] {
 **در دشت‌زاد:** برای فیلدهای جستجو، فرم سبد و چک‌اوت اعمال کن (کاربران ایرانی زیاد موبایل/iOS).
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app` و `leerob.io`. الگوهای CVA، variantها، @layer components و سازماندهی توکن از `shadcn-ui/ui` و `tailwindlabs/tailwindcss.com` در ادامه تکمیل می‌شوند.
+
+## از shadcn-ui/ui
+
+### الگو: کامپوننت variant با CVA (پایه + variants + defaultVariants)
+**کد نمونه:**
+```tsx
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
+
+const buttonVariants = cva(
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium transition-all disabled:opacity-50",
+  {
+    variants: {
+      variant: {
+        default:     "bg-primary text-primary-foreground hover:bg-primary/90",
+        outline:     "border bg-background hover:bg-accent hover:text-accent-foreground",
+        destructive: "bg-destructive text-white hover:bg-destructive/90",
+        ghost:       "hover:bg-accent hover:text-accent-foreground",
+        link:        "text-primary underline-offset-4 hover:underline",
+      },
+      size: { default: "h-9 px-4 py-2", sm: "h-8 px-3", lg: "h-10 px-6", icon: "size-9" },
+    },
+    defaultVariants: { variant: "default", size: "default" },
+  }
+);
+export type ButtonVariants = VariantProps<typeof buttonVariants>;
+```
+**چرا تمیز است:** به‌جای if/else یا چند کامپوننت تکراری، یک تابع variants همه‌ی حالت‌ها را می‌سازد؛ `VariantProps` تایپ propها را خودکار از همان تعریف می‌گیرد (تک‌منبع). افزودن variant جدید = یک خط.
+**در دشت‌زاد:** برای دکمه‌ها، بَج‌های وضعیت محصول (موجود/ناموجود/پیش‌سفارش)، تگ تخفیف و چیپ‌ها از CVA با کلاس‌های `dz-*` استفاده کن. این بزرگ‌ترین اهرم «کاهش کد» برای تک‌توسعه‌دهنده است.
+
+### الگو: تابع `cn()` — ادغام کلاس با رفع تعارض
+**کد نمونه:**
+```ts
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+export function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)); }
+```
+استفاده: `className={cn(buttonVariants({ variant, size }), className)}`
+**چرا تمیز است:** `clsx` کلاس‌های شرطی را جمع می‌کند و `twMerge` تعارض را حل می‌کند (مثلاً `px-2 px-4` → فقط `px-4`)؛ پس prop `className` بیرونی همیشه برنده است و override تمیز می‌شود.
+**در دشت‌زاد:** `cn` را در `lib/utils.ts` بگذار و در هر کامپوننت استفاده کن — تضمین می‌کند override استایل از بیرون بدون `!important` کار کند.
+
+### الگو: توکن معنایی با `@theme inline` و زوج foreground (تیلویند v4)
+**کد نمونه:**
+```css
+@custom-variant dark (&:is(.dark *));      /* تعریف واریانت dark */
+
+@theme inline {
+  --color-primary: var(--primary);                 /* توکن خام → utility */
+  --color-primary-foreground: var(--primary-foreground);
+  --radius-sm: calc(var(--radius) * 0.6);          /* مقیاس شعاع از یک متغیر */
+  --radius-lg: var(--radius);
+}
+:root { --primary: oklch(0.6 0.2 27); --primary-foreground: oklch(0.98 0 0); --radius: 0.625rem; }
+.dark { --primary: oklch(0.7 0.18 27); /* ... */ }
+```
+**چرا تمیز است:** هر رنگ یک زوج `X` / `X-foreground` دارد → کنتراست همیشه درست؛ تم تاریک فقط با عوض‌کردن متغیرها کار می‌کند بدون تکرار کلاس؛ کل مقیاس شعاع از یک `--radius` مشتق می‌شود.
+**در دشت‌زاد:** توکن‌های `dz-*` را با همین کنوانسیون زوجی بساز (`--color-dz-primary` + `--color-dz-primary-foreground`)؛ یک `--dz-radius` پایه و بقیه با `calc`. اگر تم تاریک خواستیم، رایگان به‌دست می‌آید.
+
+### الگو: container queries و arbitrary variants به‌جای breakpoint سراسری
+**کد نمونه:**
+```tsx
+<div className="@container/card-header grid grid-rows-[auto_auto] has-data-[slot=card-action]:grid-cols-[1fr_auto]">
+<button className="h-9 px-4 has-[>svg]:px-3 [&_svg]:size-4" />
+```
+**چرا تمیز است:** `@container` به اندازه‌ی والد واکنش می‌دهد نه viewport → کامپوننت در هر جای صفحه درست می‌چیند؛ `has-[>svg]` و `[&_svg]` استایل را شرطی به محتوا می‌کنند بدنِ prop اضافه.
+**در دشت‌زاد:** کارت محصول که در گرید و در اسلایدر و در سایدبار استفاده می‌شود را با `@container` بساز تا در هر عرضی درست بماند (به‌جای نوشتن چند نسخه).
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app`، `leerob.io`، `shadcn-ui/ui`. الگوهای @layer و سایت محتوامحور از `tailwindcss.com` در ادامه.

@@ -42,7 +42,7 @@ description: >-
 ## وضعیت پیشرفت تحلیل
 - [x] ۱. t3-oss/create-t3-app — اسکلت پروژه، env، TS strictness
 - [x] ۲. leerob.io — SEO، metadata، sitemap، OG، Tailwind v4 @theme
-- [ ] ۳. shadcn-ui/ui — CVA، composition، Tailwind
+- [x] ۳. shadcn-ui/ui — CVA، composition، cn()، توکن معنایی
 - [ ] ۴. Josh Comeau — هوک‌ها، معماری CSS
 - [ ] ۵. Matt Pocock / ts-reset — الگوهای TS
 - [ ] ۶. vercel/commerce — مرجع e-commerce (عمیق)

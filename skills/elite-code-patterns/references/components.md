@@ -91,4 +91,56 @@ export function useMDXComponents(): MDXProvidedComponents { return components; }
 **در دشت‌زاد:** برای رندر توضیحات محصول/مقالات بلاگ که از WooCommerce به‌صورت محتوای غنی می‌آیند، یک نگاشت `components` مرکزی با کلاس‌های `dz-*` بساز تا تایپوگرافی کل سایت یکدست بماند.
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app` و `leerob.io`. الگوهای CVA/variant در `styling.md`؛ هوک‌های عمومی (Josh Comeau) و الگوهای عمیق سبد/محصول (vercel/commerce) در ادامه تکمیل می‌شوند.
+
+## از shadcn-ui/ui
+
+### الگو: `asChild` با Slot — پلی‌مورفیسم بدون wrapper اضافه
+**کد نمونه:**
+```tsx
+import { Slot } from "radix-ui";
+function Button({ asChild = false, className, variant, size, ...props }:
+  React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot.Root : "button";
+  return <Comp data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+}
+// استفاده: دکمه که در واقع یک لینک است (بدون <button><a> تو در تو)
+<Button asChild><Link href="/cart">سبد خرید</Link></Button>
+```
+**چرا تمیز است:** `asChild` props و کلاس‌ها را روی فرزند merge می‌کند → یک کامپوننت هم می‌تواند `<button>` و هم `<a>` باشد بدون DOM اضافه و بدون شکستن semantics/SEO.
+**در دشت‌زاد:** دکمه‌های CTA که باید لینک باشند (مثلاً «مشاهده محصول») را با `asChild` + `next/Link` بساز تا هم استایل دکمه و هم پیش‌واکشی لینک را داشته باشی.
+
+### الگو: کامپوننت مرکب (compound) به‌جای props انبوه
+**کد نمونه:**
+```tsx
+function Card({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="card" className={cn("flex flex-col gap-6 rounded-xl border bg-card py-6", className)} {...props} />;
+}
+function CardHeader(props) { return <div data-slot="card-header" .../> }
+function CardTitle(props)  { return <div data-slot="card-title" .../> }
+// ... CardDescription, CardAction, CardContent, CardFooter
+export { Card, CardHeader, CardTitle, CardAction, CardContent, CardFooter };
+```
+استفاده: `<Card><CardHeader><CardTitle>...</CardTitle></CardHeader><CardContent>...</CardContent></Card>`
+**چرا تمیز است:** به‌جای یک کامپوننت با ۱۵ prop (`title`, `footer`, `headerAction`...)، ترکیب‌پذیری می‌دهد؛ هر بخش جای خودش و قابل حذف/جابه‌جایی است.
+**در دشت‌زاد:** `ProductCard` را مرکب بساز (`ProductCard`, `ProductCard.Image`, `ProductCard.Price`, `ProductCard.AddToCart`) تا در گرید، اسلایدر و صفحه‌ی دسته با چینش‌های مختلف بازاستفاده شود.
+
+### الگو: `React.ComponentProps<"tag">` به‌جای تعریف دستی props
+**کد نمونه:**
+```tsx
+function Input({ className, ...props }: React.ComponentProps<"input">) {
+  return <input className={cn("...", className)} {...props} />;
+}
+```
+**چرا تمیز است:** همه‌ی propهای بومیِ تگ (`onChange`, `placeholder`, `aria-*`, ...) خودکار تایپ می‌شوند و spread می‌شوند → صفر تعریف دستی، صفر prop گمشده، دسترسی‌پذیری حفظ می‌شود.
+**در دشت‌زاد:** پایه‌ی همه‌ی کامپوننت‌های فرم ما (input جستجو، فیلد چک‌اوت). `aria-*` و `dir` خودکار پاس می‌شوند که برای RTL و دسترسی‌پذیری مهم است.
+
+### الگو: `data-slot` به‌عنوان قلاب استایل و هدف‌گیری
+**کد نمونه:**
+```tsx
+<div data-slot="card-header" className="... has-data-[slot=card-action]:grid-cols-[1fr_auto]" />
+```
+**چرا تمیز است:** هر بخش یک `data-slot` پایدار دارد؛ والد می‌تواند بر اساس حضور یک slot فرزند چیدمان را تغییر دهد (`has-data-[slot=...]`) بدون state یا prop.
+**در دشت‌زاد:** برای هدف‌گیری بخش‌های کارت محصول در استایل و تست (E2E با selectorهای پایدار) به‌جای کلاس‌های شکننده.
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app`، `leerob.io`، `shadcn-ui/ui`. هوک‌های عمومی (Josh Comeau) و الگوهای عمیق سبد/محصول (vercel/commerce) در ادامه.
