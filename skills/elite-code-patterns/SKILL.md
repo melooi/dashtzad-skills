@@ -43,7 +43,7 @@ description: >-
 - [x] ۱. t3-oss/create-t3-app — اسکلت پروژه، env، TS strictness
 - [x] ۲. leerob.io — SEO، metadata، sitemap، OG، Tailwind v4 @theme
 - [x] ۳. shadcn-ui/ui — CVA، composition، cn()، توکن معنایی
-- [ ] ۴. Josh Comeau — هوک‌ها، معماری CSS
+- [x] ۴. Josh Comeau — طراحی هوک، lazy-load، useStickyState، CSS vars
 - [ ] ۵. Matt Pocock / ts-reset — الگوهای TS
 - [ ] ۶. vercel/commerce — مرجع e-commerce (عمیق)
 - [ ] ۷. tailwindlabs/tailwindcss.com — سایت محتوامحور SEO

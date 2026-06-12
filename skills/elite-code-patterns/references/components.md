@@ -143,4 +143,62 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
 **در دشت‌زاد:** برای هدف‌گیری بخش‌های کارت محصول در استایل و تست (E2E با selectorهای پایدار) به‌جای کلاس‌های شکننده.
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app`، `leerob.io`، `shadcn-ui/ui`. هوک‌های عمومی (Josh Comeau) و الگوهای عمیق سبد/محصول (vercel/commerce) در ادامه.
+
+## از Josh Comeau (use-sound + مقالات)
+
+### الگو: API هوک شبیه useState — تاپل [action, controls]
+**کد نمونه:**
+```ts
+const [play, { stop, pause, sound, duration }] = useSound(src, { volume: 1 });
+// تعریف:
+const returnedValue: ReturnedValue = [play, { sound, stop, pause, duration }];
+return returnedValue;
+```
+**چرا تمیز است:** عنصر اول تاپل اکشن اصلی (مثل setter در useState) و عنصر دوم آبجکت کنترل‌های ثانویه است → API آشنا، قابل‌نام‌گذاری در محل مصرف، و توسعه‌پذیر بدون شکستن امضای موجود.
+**در دشت‌زاد:** هوک‌های ما را همین‌شکل طراحی کن، مثلاً `const [addToCart, { isPending, error }] = useAddToCart(productId)`.
+
+### الگو: lazy-load وابستگی سنگین داخل هوک (انضباط باندل)
+**کد نمونه:**
+```ts
+useOnMount(() => {
+  import('howler').then((mod) => {        // فقط بعد از mount، نه در باندل اولیه
+    HowlConstructor.current = mod.Howl ?? mod.default.Howl;
+    // ...
+  });
+});
+// useOnMount صرفاً: useEffect(callback, [])
+```
+**چرا تمیز است:** کتابخانه‌ی سنگین (صوت) از باندل اولیه خارج می‌شود و فقط هنگام نیاز سمت کلاینت لود می‌شود → JS اولیه‌ی کمتر، LCP بهتر.
+**در دشت‌زاد:** هر کتابخانه‌ی سنگین و غیرحیاتی برای رندر اولیه (اسلایدر، lightbox گالری، چارت، ادیتور نظر) را با `import()` پویا یا `next/dynamic` با `ssr:false` لود کن — مستقیماً به CWV کمک می‌کند.
+
+### الگو: options با مقادیر پیش‌فرض + `...delegated` برای pass-through
+**کد نمونه:**
+```ts
+function useSound(src, { volume = 1, playbackRate = 1, soundEnabled = true, ...delegated } = {}) {
+  new Howl({ src, volume, rate: playbackRate, ...delegated }); // بقیه‌ی گزینه‌ها بدون تغییر عبور می‌کنند
+}
+```
+**چرا تمیز است:** مقادیر پیش‌فرض در destructuring (نه if جداگانه)؛ `...delegated` گزینه‌های ناشناخته را بدون تعریف صریح به لایه‌ی زیرین می‌رساند → API کم‌نگه‌داری.
+**در دشت‌زاد:** برای هوک‌های fetch (مثلاً پاس‌دادن گزینه‌های `next: { revalidate }` به fetch) از همین الگو استفاده کن.
+
+### الگو: useStickyState — state ماندگار در localStorage
+**کد نمونه:**
+```tsx
+function useStickyState<T>(defaultValue: T, key: string) {
+  const [value, setValue] = React.useState<T>(() => {        // lazy initializer
+    if (typeof window === 'undefined') return defaultValue;  // امن برای SSR
+    const stored = window.localStorage.getItem(key);
+    return stored !== null ? (JSON.parse(stored) as T) : defaultValue;
+  });
+  React.useEffect(() => {
+    window.localStorage.setItem(key, JSON.stringify(value));  // sync روی هر تغییر
+  }, [key, value]);
+  return [value, setValue] as const;
+}
+```
+**چرا تمیز است:** دقیقاً مثل `useState` کار می‌کند ولی خودکار از localStorage بازیابی و در آن ذخیره می‌کند؛ initializer تنبل از خواندن localStorage در هر رندر جلوگیری می‌کند؛ گارد `window` برای SSR امن است.
+**در دشت‌زاد:** برای سبد خرید مهمان (قبل از لاگین)، آخرین محصولات بازدیدشده، و ترجیح نمایش (گرید/لیست). گارد `typeof window` در Next App Router با Server Components حیاتی است.
+> منبع: https://www.joshwcomeau.com/snippets/react-hooks/use-sticky-state/
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app`، `leerob.io`، `shadcn-ui/ui`، `joshwcomeau/use-sound` + مقالات. الگوهای عمیق سبد/محصول (vercel/commerce) در ادامه.
