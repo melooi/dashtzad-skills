@@ -242,4 +242,70 @@ export default function robots() {
 **در دشت‌زاد:** گالری محصول و «محصولات مرتبط» را در `Suspense` بپیچ؛ `sizes` را برای هر `next/image` دقیق بنویس (یکی از رایج‌ترین خطاهای LCP، نبود `sizes` درست است).
 
 ---
-> منبع: تحلیل عمیق `vercel/commerce` (صفحه‌ی محصول، sitemap، robots) + مستندات Next.js.
+
+## از tailwindlabs/tailwindcss.com (سایت محتوامحور SEO)
+
+### الگو: بارگذاری فونت محلی متغیر بدون CLS ⭐
+**کد نمونه:**
+```tsx
+import localFont from "next/font/local";
+const inter = localFont({
+  src: [
+    { path: "./fonts/InterVariable.woff2",        weight: "100 900", style: "normal" },
+    { path: "./fonts/InterVariable-Italic.woff2", weight: "100 900", style: "italic" },
+  ],
+  variable: "--font-inter",   // به‌صورت CSS variable در دسترس
+  display: "swap",
+});
+// <html className={inter.variable}>
+```
+**چرا تمیز است:** `next/font/local` فونت را self-host می‌کند، در زمان بیلد بهینه و preload می‌کند، و با اندازه‌گیری خودکار fallback از CLS جلوگیری می‌کند؛ یک فایل variable font همه‌ی وزن‌ها (`100 900`) را پوشش می‌دهد → درخواست کمتر.
+**در دشت‌زاد — کلیدی:** فونت **IRANYekanX** را با `next/font/local` لود کن (نه `@font-face` دستی، نه CDN خارجی که در ایران ممکن است کند/فیلتر باشد). اگر نسخه‌ی variable داری از `weight: "100 900"` استفاده کن؛ `variable: "--font-iranyekan"` را به `theme` تیلویند بده. این مستقیماً نمره‌ی CLS و LCP ما را بهتر می‌کند و وابستگی به شبکه‌ی خارجی را حذف می‌کند.
+
+### الگو: فید RSS/Atom/JSON در یک route با generateStaticParams
+**کد نمونه:**
+```tsx
+// app/feeds/[format]/route.tsx
+import { Feed } from "feed";
+export async function generateStaticParams() {
+  return [{ format: "feed.xml" }, { format: "feed.json" }, { format: "atom.xml" }];
+}
+export async function GET(req, { params }) {
+  const { format } = await params;
+  const feed = new Feed({ title: "...", link: BLOG_URL, language: "fa", /* ... */ });
+  for (const post of posts) feed.addItem({ title, link, description, date, image });
+  switch (format) {
+    case "feed.xml":  return new Response(feed.rss2(),  { headers: { "Content-Type": "application/xml; charset=utf-8" } });
+    case "feed.json": return new Response(feed.json1(), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+    case "atom.xml":  return new Response(feed.atom1(), { headers: { "Content-Type": "application/xml; charset=utf-8" } });
+    default: notFound();
+  }
+}
+```
+**چرا تمیز است:** یک route سه فرمت فید را با کتابخانه‌ی `feed` می‌سازد؛ `generateStaticParams` آن‌ها را در بیلد استاتیک می‌کند → بدون هزینه‌ی runtime.
+**در دشت‌زاد:** برای بلاگ/مجله‌ی محصولات یک فید RSS بساز (`language: "fa"`، فونت/جهت اهمیتی برای XML ندارد). فید، سیگنال تازگی محتوا و کانال توزیع است.
+
+### الگو: تولید OG با fallback پویا از طریق `/api/og?path=...`
+**کد نمونه:**
+```tsx
+image: meta.image ? `${BASE}${meta.image.src}` : `${BASE}/api/og?path=/blog/${slug}`,
+// app/api/og/route.tsx → ImageResponse با عنوان/توضیحات اسکرپ‌شده‌ی همان صفحه
+```
+**چرا تمیز است:** اگر پستی تصویر اختصاصی نداشت، یک OG image پویا از روی عنوان صفحه ساخته می‌شود → هیچ صفحه‌ای بدون تصویر اشتراک نمی‌ماند.
+**در دشت‌زاد:** برای صفحات بدون تصویر شاخص (مثلاً برخی دسته‌ها) همین fallback را با `opengraph-image.tsx` و فونت IRANYekanX بساز.
+
+### الگو: لود محتوای MDX از فایل‌سیستم با Promise.allSettled (تاب‌آور)
+**کد نمونه:**
+```ts
+let folders = await fs.readdir(blogDir);
+await Promise.allSettled(folders.map(async (folder) => {
+  if (folder.startsWith(".")) return;
+  const post = await getBlogPostBySlug(folder);   // import داینامیک MDX
+  if (post) posts.push({ slug: post.slug, date: new Date(post.meta.date).getTime() });
+}));
+```
+**چرا تمیز است:** `allSettled` (نه `all`) باعث می‌شود یک پست خراب کل بیلد را نشکند؛ متادیتا (`meta`) از خود MDX export می‌شود (تک‌منبع محتوا+متادیتا).
+**در دشت‌زاد:** اگر بلاگ را MDX نگه داریم همین الگو؛ ولی محتوای محصول از WooCommerce می‌آید — همان اصل: یک پاسخ خراب نباید کل لیست را بشکند (هر آیتم را جدا parse/گارد کن).
+
+---
+> منبع: تحلیل `vercel/commerce` و `tailwindlabs/tailwindcss.com` + مستندات Next.js.

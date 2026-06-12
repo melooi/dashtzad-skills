@@ -46,9 +46,27 @@ description: >-
 - [x] ۴. Josh Comeau — طراحی هوک، lazy-load، useStickyState، CSS vars
 - [x] ۵. Matt Pocock / ts-reset — unknown boundaries، satisfies، discriminated unions
 - [x] ۶. vercel/commerce — JSON-LD، Server Actions سبد، useOptimistic، کلاینت ژنریک، webhook revalidate
-- [ ] ۷. tailwindlabs/tailwindcss.com — سایت محتوامحور SEO
+- [x] ۷. tailwindlabs/tailwindcss.com — فونت بدون CLS، فید RSS، route groups
 
 ---
 
 ## قوانین طلایی
-> این بخش پس از تحلیل همه‌ی مخازن، با ۱۵ قانون برتر بین‌مخزنی تکمیل می‌شود.
+۱۵ قانون برتر بین‌مخزنی، رتبه‌بندی‌شده بر اساس ارزش برای دشت‌زاد:
+
+1. **JSON-LD برای هر صفحه‌ی محصول/دسته بزن.** بزرگ‌ترین برد SEO؛ `Product` + `AggregateOffer` با `availability` و قیمت IRR. (`seo-performance.md` — vercel/commerce)
+2. **هر داده‌ی WooCommerce را سرِ مرز با zod `.parse()` کن.** `res.json()` را `unknown` فرض کن (ts-reset)؛ schema تک‌منبع تایپ و اعتبارسنجی است. (`typescript.md`)
+3. **هر fetch را با tag کش کن و با وبهوک `revalidateTag` تازه کن.** ستون فقرات کش روی VPS غیر-Vercel ما. (`components.md` — vercel/commerce)
+4. **فونت IRANYekanX را با `next/font/local` (variable, `display:swap`) self-host کن.** صفر CLS، بدون CDN خارجی فیلترشدنی. (`seo-performance.md` — tailwindcss.com)
+5. **پیش‌فرض Server Component؛ `"use client"` فقط برای جزیره‌ی تعاملی.** صفحه‌ی محصول سرور بماند، فقط دکمه/گالری کلاینت. (`components.md`)
+6. **`generateMetadata` پویا + `cache()` روی تابع fetch.** متادیتا و بدنه یک fetch مشترک؛ `canonical` همیشه ست شود. (`seo-performance.md`)
+7. **env را با t3-env + zod اعتبارسنجی کن و در `next.config` import کن.** بیلد بدون env معتبر نشکند. (`architecture.md`)
+8. **یک کلاینت API ژنریک `wooFetch<T>()` + لایه‌ی `reshape`.** UI به شکل خام API وابسته نباشد؛ کاهش کد بزرگ. (`architecture.md`)
+9. **CVA + `cn()` برای کامپوننت‌های variant.** دکمه/بَج/چیپ با `dz-*`؛ افزودن حالت = یک خط. (`styling.md`)
+10. **توکن‌های `dz-*` را در `@theme` تیلویند v4 با کنوانسیون زوجی `X`/`X-foreground` تعریف کن.** تم تاریک رایگان، کنتراست تضمین‌شده. (`styling.md`)
+11. **`tsconfig` سخت: `strict` + `noUncheckedIndexedAccess`.** ایندکس آرایه‌ی WooCommerce را مجبور به گارد می‌کند؛ `[0] ?? notFound()`. (`architecture.md`)
+12. **`useOptimistic` + Server Action برای سبد.** UI فوری روی اتصال کند ایران؛ rollback خودکار. (`components.md`)
+13. **lazy-load سنگین‌ها با `next/dynamic`/`import()`.** گالری، lightbox، چارت از باندل اولیه خارج → LCP بهتر. (`components.md`)
+14. **`satisfies` + `as const` به‌جای annotation برای نگاشت‌ها.** `keyof typeof` نوع دقیق می‌دهد؛ discriminated union به‌جای چند boolean. (`typescript.md`)
+15. **استریم با `<Suspense>` و `sizes` دقیق روی هر `next/image`.** بخش کند صفحه را بلاک نکن؛ نبود `sizes` رایج‌ترین خطای LCP است. (`seo-performance.md`)
+
+> یادآور RTL: همیشه `dir="rtl" lang="fa"`، فاصله‌گذاری منطقی (`ms-*`/`me-*`)، و تست متن فارسی در OG/ImageResponse با فونت صریح.

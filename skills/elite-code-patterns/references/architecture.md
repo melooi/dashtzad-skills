@@ -199,4 +199,35 @@ export async function getProduct(handle: string): Promise<Product | undefined> {
 **در دشت‌زاد — تطبیق:** `"use cache"` تجربی است؛ معادل پایدار ما `fetch(url, { next: { revalidate, tags: [...] } })` است (به `components.md`). اصل مهم: هر داده را با یک **tag** کش کن تا وبهوک WooCommerce بتواند دقیقاً همان را باطل کند.
 
 ---
-> منبع: تحلیل `t3-oss/create-t3-app` (پوشه‌ی `cli/template`) و تحلیل عمیق `vercel/commerce` (`lib/shopify`).
+
+## از tailwindlabs/tailwindcss.com
+
+### الگو: route group با `(group)` برای layout مشترک بدون سگمنت URL
+**اسکلت:**
+```
+src/app/
+  (docs)/            # پرانتز = در URL ظاهر نمی‌شود، فقط layout مشترک می‌دهد
+    layout.tsx       # سایدبار/ناوبری مستندات
+    docs/[slug]/page.tsx
+  blog/
+    [slug]/page.tsx
+    api.ts           # لایه‌ی داده‌ی بلاگ (colocated)
+  feeds/[format]/route.tsx
+  api/og/route.tsx
+```
+**چرا تمیز است:** `(docs)` اجازه می‌دهد بخشی از سایت layout و context مشترک داشته باشد بدون اینکه به URL یک سگمنت `/docs-group/` اضافه شود؛ لایه‌ی داده (`api.ts`) کنار روتِ مصرف‌کننده می‌نشیند.
+**در دشت‌زاد:** از route group برای جداکردن نواحی با چیدمان متفاوت استفاده کن — مثلاً `(shop)` (هدر+فیلتر فروشگاهی) و `(content)` (بلاگ/راهنما) و `(account)` (داشبورد کاربر) — بدون آلوده‌کردن URLها. برای SEO، URL تمیز محصول `/product/[slug]` دست‌نخورده می‌ماند.
+
+### الگو: helper کوچک `nonNullable` برای فیلتر تایپ‌سیف
+**کد نمونه:**
+```ts
+export function nonNullable<T>(value: T): value is NonNullable<T> {
+  return value !== null && value !== undefined;
+}
+// posts.filter(nonNullable)  → نوع NonNullable برمی‌گردد
+```
+**چرا تمیز است:** type predicate باعث می‌شود خروجی filter به‌درستی نوع غیر-null بگیرد (مکمل `.filter(Boolean)` از ts-reset).
+**در دشت‌زاد:** در `lib/utils.ts` بگذار و هنگام پاک‌سازی آرایه‌های احتمالاً null از WooCommerce استفاده کن.
+
+---
+> منبع: تحلیل `t3-oss/create-t3-app`، `vercel/commerce` (`lib/shopify`)، و `tailwindlabs/tailwindcss.com`.
