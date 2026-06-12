@@ -6,6 +6,9 @@ import { getAllProductSlugs } from "../lib/woo/products";
 
 const BASE = env.NEXT_PUBLIC_SITE_URL;
 
+// ⚠️ هر فایل sitemap حداکثر ۵۰٬۰۰۰ URL را پشتیبانی می‌کند و getAllProductSlugs
+// روی همه‌ی صفحات pagination می‌کند. برای کاتالوگ خیلی بزرگ، sitemap را با
+// `generateSitemaps()` به چند فایل تکه کن (sitemap/[id].xml).
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // منابع را موازی fetch کن (نه پشت‌سرهم)
   const [products /*, categories */] = await Promise.all([

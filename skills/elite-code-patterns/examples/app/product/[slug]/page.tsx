@@ -5,12 +5,10 @@ import Image from "next/image";
 import { Suspense } from "react";
 import { env } from "../../../lib/woo/env";
 import { getProduct, type Product } from "../../../lib/woo/products";
+import { formatToman, toRial, SCHEMA_CURRENCY } from "../../../lib/woo/money";
+import { sanitizeProductHtml } from "../../../lib/woo/sanitize";
 
 type Params = { params: Promise<{ slug: string }> };
-
-// قیمت تومان با جداکننده‌ی هزارگان فارسی
-const formatPrice = (n: number) =>
-  new Intl.NumberFormat("fa-IR").format(n) + " تومان";
 
 // ── متادیتای پویا (یک fetch مشترک با بدنه چون getProduct با cache() است) ──
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -43,8 +41,9 @@ function ProductJsonLd({ product }: { product: Product }) {
     image: product.images.map((i) => i.src),
     offers: {
       "@type": "Offer",
-      priceCurrency: "IRR",
-      price: product.price,
+      // schema.org فقط ISO 4217 می‌پذیرد → قیمتِ تومانی به ریال تبدیل می‌شود
+      priceCurrency: SCHEMA_CURRENCY, // "IRR"
+      price: toRial(product.price),
       availability: product.isAvailable
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
@@ -82,11 +81,11 @@ export default async function ProductPage({ params }: Params) {
           <div className="basis-full lg:basis-2/5">
             <h1 className="text-2xl font-bold text-dz-foreground">{product.name}</h1>
             <p className="mt-2 text-3xl font-extrabold text-dz-primary">
-              {formatPrice(product.price)}
+              {formatToman(product.price)}
             </p>
             {product.isOnSale && (
               <p className="mt-1 text-dz-muted-foreground line-through">
-                {formatPrice(product.regularPrice)}
+                {formatToman(product.regularPrice)}
               </p>
             )}
 
@@ -95,9 +94,12 @@ export default async function ProductPage({ params }: Params) {
               {/* <AddToCart productId={product.id} available={product.isAvailable} /> */}
             </Suspense>
 
+            {/* HTML ووکامرس قبل از رندر sanitize می‌شود (ضد XSS) */}
             <div
               className="prose-dz mt-6"
-              dangerouslySetInnerHTML={{ __html: product.description }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeProductHtml(product.description),
+              }}
             />
           </div>
         </div>

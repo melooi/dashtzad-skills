@@ -14,6 +14,8 @@ export const env = createEnv({
     WOO_API_URL: z.string().url(), // مثال: https://api.dashtzad.com/wp-json/wc/v3
     WOO_CONSUMER_KEY: z.string().min(1),
     WOO_CONSUMER_SECRET: z.string().min(1),
+    // secret مشترک با وبهوک ووکامرس برای تأیید امضای HMAC
+    WOO_WEBHOOK_SECRET: z.string().min(16),
   },
   client: {
     // برای canonical / sitemap / OG — باید مطلق باشد
@@ -25,6 +27,7 @@ export const env = createEnv({
     WOO_API_URL: process.env.WOO_API_URL,
     WOO_CONSUMER_KEY: process.env.WOO_CONSUMER_KEY,
     WOO_CONSUMER_SECRET: process.env.WOO_CONSUMER_SECRET,
+    WOO_WEBHOOK_SECRET: process.env.WOO_WEBHOOK_SECRET,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   },
   skipValidation: !!process.env.SKIP_ENV_VALIDATION, // برای بیلد داکر

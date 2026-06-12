@@ -187,7 +187,15 @@ return (
 );
 ```
 **چرا تمیز است:** داده‌ی ساختاریافته به گوگل اجازه می‌دهد قیمت، موجودی و امتیاز را مستقیم در نتایج جستجو نشان دهد (rich snippet) → نرخ کلیک بالاتر. در خودِ Server Component تزریق می‌شود، بدون JS کلاینت.
-**در دشت‌زاد — حیاتی:** این بزرگ‌ترین برد SEO ماست. JSON-LD محصول را با داده‌ی WooCommerce بساز و حتماً `priceCurrency: "IRR"` (یا "تومان" → از IRR استفاده کن) و `availability` را از `stock_status` نگاشت کن. برای دسته‌ها `ItemList` و برای breadcrumb `BreadcrumbList` اضافه کن.
+**در دشت‌زاد — حیاتی:** این بزرگ‌ترین برد SEO ماست. JSON-LD محصول را با داده‌ی WooCommerce بساز و `availability` را از `stock_status` نگاشت کن. برای دسته‌ها `ItemList` و برای breadcrumb `BreadcrumbList`.
+
+> ⚠️ **واحد پول (قطعی برای دشت‌زاد):** schema.org فقط کد **ISO 4217** می‌پذیرد و برای ایران تنها کد معتبر **`IRR` (ریال)** است؛ «تومان»/`IRT` کد ISO نیست و گوگل ممکن است rich result را رد کند. قیمت‌ها در ووکامرس دشت‌زاد به **تومان** ذخیره می‌شوند، پس:
+> - **نمایش UI:** تومان (`Intl.NumberFormat("fa-IR")` + «تومان»).
+> - **JSON-LD:** عدد را **×۱۰** کن (تومان→ریال) و `priceCurrency: "IRR"`.
+>
+> یک ماژول مرکزی `money.ts` با `STORED_UNIT`، `toRial()`، `toToman()`، `formatToman()` بساز تا تک‌منبع حقیقت باشد (نمونه: `examples/lib/woo/money.ts`). هرگز عدد نمایش و عدد JSON-LD را جدا و دستی محاسبه نکن.
+
+> ⚠️ **XSS — sanitize محتوای ووکامرس:** `product.description` از وردپرس HTML خام است؛ قبل از `dangerouslySetInnerHTML` حتماً با `isomorphic-dompurify` (allow-list تگ/اتریبیوت) پاک‌سازی کن. منبع ادمین، تضمین امنیت نیست (نمونه: `examples/lib/woo/sanitize.ts`).
 
 ### الگو: کنترل ایندکس‌پذیری با `robots` در generateMetadata
 **کد نمونه:**
@@ -216,7 +224,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 }
 ```
 **چرا تمیز است:** همه‌ی منابع به‌موازات fetch می‌شوند (`Promise.all`) نه پشت‌سرهم؛ `lastModified` از تاریخ واقعی تغییر هر آیتم می‌آید → سیگنال تازگی درست به گوگل.
-**در دشت‌زاد:** محصولات و دسته‌های WooCommerce را موازی fetch کن و `lastModified` را از `date_modified` بگیر. اگر تعداد بالاست، `generateSitemaps` برای تکه‌کردن.
+**در دشت‌زاد:** محصولات و دسته‌های WooCommerce را موازی fetch کن و `lastModified` را از `date_modified` بگیر.
+
+> ⚠️ **pagination از همان اول لازم است:** WooCommerce حداکثر **۱۰۰ آیتم در هر صفحه** می‌دهد (`per_page=100`). اگر محصولات بیشتر از ۱۰۰ شد، باید روی صفحات حلقه بزنی (`page=1,2,...` تا صفحه‌ی ناقص) وگرنه sitemap ناقص می‌شود. هر فایل sitemap هم سقف **۵۰٬۰۰۰ URL** دارد؛ برای کاتالوگ خیلی بزرگ از `generateSitemaps()` برای تکه‌کردن به چند فایل استفاده کن. (نمونه: `examples/lib/woo/products.ts → getAllProductSlugs` با حلقه‌ی pagination.)
 
 ### الگو: robots.ts با ارجاع به sitemap
 **کد نمونه:**

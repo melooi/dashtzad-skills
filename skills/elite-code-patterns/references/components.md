@@ -263,8 +263,15 @@ export async function revalidate(req: NextRequest): Promise<NextResponse> {
   return NextResponse.json({ status: 200, revalidated: true, now: Date.now() });
 }
 ```
-**چرا تمیز است:** به‌جای revalidate زمان‌بندی‌شده‌ی کور، فقط وقتی محصول واقعاً تغییر کند کش باطل می‌شود؛ secret از revalidate غیرمجاز جلوگیری می‌کند؛ همیشه ۲۰۰ برمی‌گرداند تا وندور retry نکند.
-**در دشت‌زاد — کلیدی برای VPS:** چون روی Vercel نیستیم، این الگو ستون فقرات تازه‌سازی ماست. یک route در `app/api/revalidate/route.ts` بساز و وبهوک‌های WooCommerce (`product.updated`, `product.deleted`) را به آن وصل کن تا کش محصول پس از تغییر قیمت/موجودی فوراً تازه شود.
+**چرا تمیز است:** به‌جای revalidate زمان‌بندی‌شده‌ی کور، فقط وقتی محصول واقعاً تغییر کند کش باطل می‌شود؛ همیشه ۲۰۰ برمی‌گرداند تا وندور retry نکند.
+**در دشت‌زاد — کلیدی برای VPS:** چون روی Vercel نیستیم، این الگو ستون فقرات تازه‌سازی ماست. یک route در `app/api/revalidate/route.ts` بساز و وبهوک‌های WooCommerce (`product.updated`, `product.deleted`) را به آن وصل کن.
+
+> 🔒 **امنیت — فقط secret در query کافی نیست:** secret داخل URL در لاگ‌ها/پروکسی/Referer نشت می‌کند. WooCommerce هر وبهوک را با **HMAC-SHA256** امضا می‌کند و در هدر `x-wc-webhook-signature` (base64) می‌فرستد. بدنه‌ی **خام** را با `await req.text()` بخوان، HMAC را با `WOO_WEBHOOK_SECRET` بساز و با `crypto.timingSafeEqual` مقایسه کن (ضد timing attack). تاپیک را از هدر `x-wc-webhook-topic` بگیر. (نمونه: `examples/app/api-revalidate-route.ts`.)
+```ts
+const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest("base64");
+const a = Buffer.from(expected), b = Buffer.from(signature ?? "");
+const ok = a.length === b.length && timingSafeEqual(a, b);
+```
 
 ---
 > منبع: تحلیل `t3-oss/create-t3-app`، `leerob.io`، `shadcn-ui/ui`، `joshwcomeau/use-sound`، `vercel/commerce`.

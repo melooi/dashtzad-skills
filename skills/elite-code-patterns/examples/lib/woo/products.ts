@@ -67,17 +67,29 @@ export const getProduct = cache(async (slug: string): Promise<Product> => {
   return reshapeProduct(raw);
 });
 
-/** همه‌ی slugها برای sitemap و generateStaticParams */
+/**
+ * همه‌ی slugها برای sitemap و generateStaticParams.
+ * ⚠️ WooCommerce حداکثر ۱۰۰ آیتم در هر صفحه می‌دهد؛ برای کاتالوگ بزرگ‌تر از ۱۰۰
+ * باید روی صفحات pagination کنیم (یا در sitemap از generateSitemaps استفاده شود).
+ */
 export const getAllProductSlugs = cache(
   async (): Promise<{ slug: string; modified: string }[]> => {
-    const data = await wooFetch({
-      path: "products?per_page=100&status=publish&_fields=slug,date_modified",
-      revalidate: 3600,
-      tags: [WOO_TAGS.products],
-    });
-    const list = z
-      .array(z.object({ slug: z.string(), date_modified: z.string() }))
-      .parse(data);
-    return list.map((p) => ({ slug: p.slug, modified: p.date_modified }));
+    const PER_PAGE = 100;
+    const slugSchema = z.array(
+      z.object({ slug: z.string(), date_modified: z.string() }),
+    );
+    const all: { slug: string; modified: string }[] = [];
+
+    for (let page = 1; ; page++) {
+      const data = await wooFetch({
+        path: `products?per_page=${PER_PAGE}&page=${page}&status=publish&_fields=slug,date_modified`,
+        revalidate: 3600,
+        tags: [WOO_TAGS.products],
+      });
+      const list = slugSchema.parse(data);
+      all.push(...list.map((p) => ({ slug: p.slug, modified: p.date_modified })));
+      if (list.length < PER_PAGE) break; // صفحه‌ی آخر
+    }
+    return all;
   },
 );
